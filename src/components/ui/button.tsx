@@ -9,6 +9,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        filter:
+          "rounded-full border border-border bg-card text-muted-foreground hover:bg-secondary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:border-primary text-[11px] shadow-none",
+        polaroid: "polaroid block font-normal",
+        upload: "upload-zone whitespace-normal h-auto",
+        sticker: "sticker-option",
+        save: "w-full h-11 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-xs shadow-sm",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:

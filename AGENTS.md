@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Album architecture
+- Keep album metadata and uploaded media data URLs in localStorage, committing storage before updating UI; the requested device-only album must survive reloads and surface quota failures without losing existing memories.
+- Keep search and creation validation in the pure memories module with focused rule tests; route UI shares the same logic.
+- Use object URLs only for temporary upload previews and revoke them on replacement or unmount; durable memories must not reference expiring object URLs.
