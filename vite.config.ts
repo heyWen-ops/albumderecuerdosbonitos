@@ -10,6 +10,13 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  vite: {
+    optimizeDeps: {
+      // Load the album's hook-based UI in the initial React dependency graph.
+      // Late discovery can leave an open preview mixing old and new React URLs.
+      include: ["@radix-ui/react-dialog", "@radix-ui/react-slot", "lucide-react"],
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Album architecture
+- Prebundle the album's Radix Dialog, Radix Slot, and icon dependencies with React at startup to avoid late dependency discovery mixing React module versions in an open preview.
 - Keep album metadata and uploaded media data URLs in localStorage, committing storage before updating UI; the requested device-only album must survive reloads and surface quota failures without losing existing memories.
 - Keep search and creation validation in the pure memories module with focused rule tests; route UI shares the same logic.
 - Use object URLs only for temporary upload previews and revoke them on replacement or unmount; durable memories must not reference expiring object URLs.
