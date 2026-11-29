@@ -16,6 +16,7 @@ import {
   Trash2,
   Check,
   CalendarDays,
+  Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,8 @@ import {
   saveMemories,
   STORAGE_KEY,
   validateMemory,
+  groupMemoriesByMonth,
+  memoryRecap,
   type Filter,
   type Memory,
 } from "@/lib/memories";
@@ -114,8 +117,9 @@ function dateLabel(date: string) {
 
 function Polaroid({ memory, onOpen }: { memory: Memory; onOpen: () => void }) {
   return (
-    <Button variant="polaroid" onClick={onOpen} aria-label={`Ver ${memory.title}`}>
+    <Button variant="polaroid" className={memory.special ? "is-special" : ""} onClick={onOpen} aria-label={`Ver ${memory.title}`}>
       <span className="washi" aria-hidden="true" />
+      {memory.special && <span className="special-ribbon" title="Recuerdo especial"><Star size={13} aria-hidden="true" /><span className="sr-only">Recuerdo especial</span></span>}
       <div className="photo-wrap">
         {memory.type === "photo" || memory.poster ? (
           <img
@@ -148,6 +152,11 @@ function Index() {
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [month, setMonth] = useState("all");
+  const [special, setSpecial] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
+  const [recapYear, setRecapYear] = useState(String(new Date().getFullYear()));
+  const [specialError, setSpecialError] = useState("");
   const [selected, setSelected] = useState<Memory | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -182,9 +191,18 @@ function Index() {
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  const visible = filterMemories(memories, query, filter);
-  const split = Math.ceil(visible.length / 2);
-  const pages = [visible.slice(0, split), visible.slice(split)];
+  const visible = filterMemories(memories, query, filter, month);
+  const months = groupMemoriesByMonth(memories);
+  const groups = groupMemoriesByMonth(visible);
+  let split = 0;
+  let firstPageCount = 0;
+  while (split < groups.length && firstPageCount < visible.length / 2) {
+    firstPageCount += groups[split]?.items.length ?? 0;
+    split += 1;
+  }
+  const pages = [groups.slice(0, split), groups.slice(split)];
+  const years = [...new Set([recapYear, ...memories.map((m) => m.date.slice(0, 4))])].sort().reverse();
+  const recap = memoryRecap(memories, recapYear);
   function chooseFile(next?: File) {
     if (!next) return;
     setSuccess(false);
@@ -218,6 +236,7 @@ function Index() {
         type: file.type.startsWith("video/") ? "video" : "photo",
         src,
         sticker,
+        special,
       };
       const next = [...memories, memory];
       saveMemories(next);
@@ -225,6 +244,8 @@ function Index() {
       setFile(null);
       setTitle("");
       setStory("");
+      setSpecial(false);
+      setMonth("all");
       setQuery("");
       setFilter("all");
       setSuccess(true);
@@ -251,6 +272,19 @@ function Index() {
       setSelected(null);
     }
   }
+  function toggleSpecial() {
+    if (!selected || !ready) return;
+    const updated = { ...selected, special: !selected.special };
+    const next = memories.map((m) => m.id === updated.id ? updated : m);
+    try {
+      saveMemories(next);
+      setMemories(next);
+      setSelected(updated);
+      setSpecialError("");
+    } catch {
+      setSpecialError("No se pudo guardar el cambio. Tu recuerdo sigue intacto; revisa el espacio del dispositivo.");
+    }
+  }
   return (
     <>
       <header className="album-header">
@@ -264,8 +298,11 @@ function Index() {
               <p>Pequeños momentos, grandes recuerdos.</p>
             </div>
           </div>
-          <div className="header-note">
-            <Heart size={15} /> Hecho de momentos que importan
+          <div className="header-actions">
+            <div className="header-note"><Heart size={15} /> Hecho de momentos que importan</div>
+            <Button variant="secondary" onClick={() => setRecapOpen(true)} disabled={!ready}>
+              Mi Recuento ✨
+            </Button>
           </div>
         </div>
       </header>
@@ -300,6 +337,7 @@ function Index() {
                     { value: "all", label: "Todos", icon: Sparkles },
                     { value: "photo", label: "Fotos", icon: Image },
                     { value: "video", label: "Videos", icon: Film },
+                    { value: "special", label: "Especiales", icon: Star },
                   ] as const
                 ).map((f) => (
                   <Button
@@ -315,10 +353,17 @@ function Index() {
                   </Button>
                 ))}
               </div>
+              <label className="month-picker">
+                <CalendarDays size={15} aria-hidden="true" />
+                <select aria-label="Filtrar por mes" value={month} onChange={(e) => setMonth(e.target.value)}>
+                  <option value="all">Todos los meses</option>
+                  {months.map((group) => <option key={group.key} value={group.key}>{group.label}</option>)}
+                </select>
+              </label>
             </div>
             <div className="notebook">
               <div className="book-pages">
-                {pages.map((items, index) => (
+                {pages.map((pageGroups, index) => (
                   <div className="book-page" key={index}>
                     <div className="page-heading">
                       {index === 0
@@ -326,15 +371,19 @@ function Index() {
                         : "…y que nunca quiero olvidar"}
                     </div>
                     <div className="page-memories">
-                      {items.map((memory) => (
-                        <Polaroid
-                          key={memory.id}
-                          memory={memory}
-                          onOpen={() => {
-                            setSelected(memory);
-                            setConfirmDelete(false);
-                          }}
-                        />
+                      {pageGroups.map((group) => (
+                        <section className="month-section" key={group.key} aria-label={group.label}>
+                          <h3 className="month-divider"><span className="month-badge">{group.label}</span></h3>
+                          <div className="month-memories">
+                            {group.items.map((memory) => (
+                              <Polaroid key={memory.id} memory={memory} onOpen={() => {
+                                setSelected(memory);
+                                setConfirmDelete(false);
+                                setSpecialError("");
+                              }} />
+                            ))}
+                          </div>
+                        </section>
                       ))}
                     </div>
                     {visible.length === 0 && index === 0 && (
@@ -453,6 +502,11 @@ function Index() {
                   </Button>
                 ))}
               </div>
+              <Button type="button" variant="ghost" role="switch" aria-checked={special}
+                className="special-toggle" onClick={() => setSpecial(!special)}>
+                <span className="special-check" aria-hidden="true">{special && <Check size={12} />}</span>
+                Marcar como recuerdo especial ⭐
+              </Button>
               <div aria-live="polite">
                 {message && (
                   <p className={`form-message ${success ? "success" : ""}`}>
@@ -522,6 +576,12 @@ function Index() {
                 <Dialog.Description id="memory-description" className="retro-story">
                   {selected.story || "Un momento para guardar en el corazón."}
                 </Dialog.Description>
+                <Button variant="ghost" role="switch" aria-checked={selected.special === true}
+                  className="special-toggle" onClick={toggleSpecial} disabled={!ready}>
+                  <span className="special-check" aria-hidden="true">{selected.special && <Check size={12} />}</span>
+                  Marcar como recuerdo especial ⭐
+                </Button>
+                <p className="form-message" role="alert">{specialError}</p>
                 {confirmDelete ? (
                   <div className="delete-confirm">
                     <p>¿Eliminar este recuerdo? No podrás recuperarlo.</p>
@@ -547,6 +607,47 @@ function Index() {
                 )}
               </div>
             )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      <Dialog.Root open={recapOpen} onOpenChange={setRecapOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="retro-overlay" />
+          <Dialog.Content className="retro-window recap-window" aria-describedby="recap-description">
+            <div className="retro-titlebar">
+              <Dialog.Title className="recap-title">Mi Recuento ✨</Dialog.Title>
+              <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Cerrar recuento"><X /></Button></Dialog.Close>
+            </div>
+            <div className="retro-body recap-body">
+              <Dialog.Description id="recap-description" className="recap-note">Un pedacito de mi vida, guardado con amor ♡</Dialog.Description>
+              <dl className="recap-stats">
+                {[{ label: "Recuerdos", value: recap.total, icon: BookHeart }, { label: "Fotos", value: recap.photos, icon: Image }, { label: "Videos", value: recap.videos, icon: Film }, { label: "Especiales", value: recap.specials, icon: Star }].map((stat) => (
+                  <div key={stat.label}><stat.icon size={18} aria-hidden="true" /><dt>{stat.label}</dt><dd>{stat.value}</dd></div>
+                ))}
+              </dl>
+              <div className="recap-favorites">
+                <div><CalendarDays size={18} aria-hidden="true" /><h3>El mes más lleno de momentos</h3>
+                  <p>{recap.busiestMonth?.label ?? "Las páginas aún están por llenar"}</p>
+                  {recap.busiestMonth && <small>{recap.busiestMonth.count} recuerdos</small>}
+                </div>
+                <div><span className="sticker-cutout recap-sticker" aria-hidden="true">{recap.topSticker?.sticker ?? "♡"}</span>
+                  <h3>Mi sticker favorito</h3><p>{stickers.find((s) => s.icon === recap.topSticker?.sticker)?.name ?? (recap.topSticker ? recap.topSticker.sticker : "Todavía por descubrir")}</p>
+                  {recap.topSticker && <small>En {recap.topSticker.count} recuerdos</small>}
+                </div>
+              </div>
+              <div className="recap-year-heading"><h3>Lo más especial de mi año</h3>
+                <label className="month-picker"><CalendarDays size={15} aria-hidden="true" /><select aria-label="Año del recuento" value={recapYear} onChange={(e) => setRecapYear(e.target.value)}>{years.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+              </div>
+              {recap.highlights.length ? <div className="recap-timeline">
+                {recap.highlights.map((group) => <section key={group.key} aria-label={`Especiales de ${group.label}`}>
+                  <h4 className="month-divider"><span className="month-badge">{group.label}</span></h4>
+                  <div className="recap-collage">{group.items.map((memory) => <Polaroid key={memory.id} memory={memory} onOpen={() => {
+                    setRecapOpen(false); setSelected(memory); setConfirmDelete(false); setSpecialError("");
+                  }} />)}</div>
+                </section>)}
+              </div> : <p className="recap-empty">Aún no hay recuerdos especiales en {recapYear}. Los mejores momentos están por venir ♡</p>}
+              <p className="recap-closing">La vida se cuenta en momentos, y los más bonitos siempre encuentran un lugar en el corazón. ♡</p>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

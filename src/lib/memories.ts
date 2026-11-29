@@ -7,16 +7,52 @@ export type Memory = {
   src: string;
   sticker: string;
   poster?: string;
+  special?: boolean;
 };
-export type Filter = "all" | "photo" | "video";
+export type Filter = "all" | "photo" | "video" | "special";
 export const STORAGE_KEY = "mi-album-memorias-v1";
-export function filterMemories(memories: Memory[], query: string, type: Filter) {
+export function filterMemories(memories: Memory[], query: string, type: Filter, month = "all") {
   const term = query.trim().toLocaleLowerCase("es");
   return memories.filter(
     (memory) =>
-      (type === "all" || memory.type === type) &&
+      (type === "all" || (type === "special" ? memory.special === true : memory.type === type)) &&
+      (month === "all" || memory.date.slice(0, 7) === month) &&
       `${memory.title} ${memory.story}`.toLocaleLowerCase("es").includes(term),
   );
+}
+export function monthLabel(key: string) {
+  const label = new Date(`${key}-01T12:00:00`).toLocaleDateString("es", {
+    month: "long", year: "numeric",
+  });
+  return label.charAt(0).toLocaleUpperCase("es") + label.slice(1);
+}
+export function groupMemoriesByMonth(memories: Memory[]) {
+  const groups = new Map<string, Memory[]>();
+  for (const memory of [...memories].sort((a, b) => b.date.localeCompare(a.date))) {
+    const key = memory.date.slice(0, 7);
+    const items = groups.get(key) ?? [];
+    items.push(memory);
+    groups.set(key, items);
+  }
+  return Array.from(groups, ([key, items]) => ({ key, label: monthLabel(key), items }));
+}
+export function memoryRecap(memories: Memory[], year: string) {
+  const groups = groupMemoriesByMonth(memories);
+  const busiest = [...groups].sort((a, b) => b.items.length - a.items.length)[0];
+  const stickerCounts = new Map<string, number>();
+  for (const memory of memories) {
+    if (memory.sticker) stickerCounts.set(memory.sticker, (stickerCounts.get(memory.sticker) ?? 0) + 1);
+  }
+  const topSticker = [...stickerCounts].sort((a, b) => b[1] - a[1])[0];
+  return {
+    total: memories.length,
+    photos: memories.filter((m) => m.type === "photo").length,
+    videos: memories.filter((m) => m.type === "video").length,
+    specials: memories.filter((m) => m.special === true).length,
+    busiestMonth: busiest ? { label: busiest.label, count: busiest.items.length } : null,
+    topSticker: topSticker ? { sticker: topSticker[0], count: topSticker[1] } : null,
+    highlights: groupMemoriesByMonth(memories.filter((m) => m.special === true && m.date.slice(0, 4) === year)),
+  };
 }
 export function validateMemory(file: File | null, title: string) {
   if (!file) return "Sube una foto o un video para guardar tu recuerdo.";
@@ -59,7 +95,8 @@ export function isMemoryList(value: unknown): value is Memory[] {
         "sticker" in m &&
         typeof m.sticker === "string" &&
         "type" in m &&
-        (m.type === "photo" || m.type === "video"),
+        (m.type === "photo" || m.type === "video") &&
+        (!("special" in m) || typeof m.special === "boolean"),
     )
   );
 }
