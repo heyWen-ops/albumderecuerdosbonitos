@@ -54,6 +54,8 @@
   --shadow-soft: 0 8px 30px oklch(0.5 0.08 355 / 0.07);
   --shadow-book: 0 16px 35px oklch(0.55 0.08 355 / 0.12), 0 3px 0 var(--accent);
   --shadow-photo: 0 5px 10px oklch(0.35 0.03 30 / 0.15);
+  --sticker-border: oklch(1 0 0);
+  --shadow-sticker: oklch(0.35 0.033 355 / 0.22);
 }
 @layer base {
   * {
@@ -365,7 +367,19 @@
   bottom: 31px;
   z-index: 2;
   transform: rotate(12deg);
-  filter: drop-shadow(0 2px 1px var(--paper));
+}
+.sticker-cutout {
+  display: inline-block;
+  text-shadow:
+    2px 0 0 var(--sticker-border),
+    -2px 0 0 var(--sticker-border),
+    0 2px 0 var(--sticker-border),
+    0 -2px 0 var(--sticker-border),
+    1.5px 1.5px 0 var(--sticker-border),
+    -1.5px 1.5px 0 var(--sticker-border),
+    1.5px -1.5px 0 var(--sticker-border),
+    -1.5px -1.5px 0 var(--sticker-border);
+  filter: drop-shadow(0 2px 1px var(--shadow-sticker));
 }
 .play-circle {
   position: absolute;
@@ -560,6 +574,41 @@
   border-radius: 8px;
   background: var(--paper);
   box-shadow: var(--shadow-book);
+}
+.retro-overlay[data-state="open"] {
+  animation: memory-backdrop-in 280ms ease-out both;
+}
+.retro-overlay[data-state="closed"] {
+  animation: memory-backdrop-out 180ms ease-in both;
+}
+.retro-window[data-state="open"] {
+  transform-origin: 35% 50%;
+  animation: memory-page-open 380ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+.retro-window[data-state="closed"] {
+  animation: memory-page-close 180ms ease-in both;
+}
+@keyframes memory-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes memory-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes memory-page-open {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) perspective(1200px) rotateY(-9deg) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(1200px) rotateY(0) scale(1);
+  }
+}
+@keyframes memory-page-close {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -49%) scale(0.98); }
 }
 .retro-titlebar {
   padding: 12px 16px;

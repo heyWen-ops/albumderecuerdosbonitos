@@ -134,7 +134,7 @@ function Polaroid({ memory, onOpen }: { memory: Memory; onOpen: () => void }) {
           </span>
         )}
       </div>
-      <span className="photo-sticker" aria-hidden="true">
+      <span className="photo-sticker sticker-cutout" aria-hidden="true">
         {memory.sticker}
       </span>
       <div className="photo-title">{memory.title}</div>
@@ -449,7 +449,7 @@ function Index() {
                     aria-pressed={sticker === s.icon}
                     onClick={() => setSticker(s.icon)}
                   >
-                    {s.icon}
+                    <span className="sticker-cutout" aria-hidden="true">{s.icon}</span>
                   </Button>
                 ))}
               </div>
@@ -512,7 +512,8 @@ function Index() {
                   <img className="retro-media" src={selected.src} alt={selected.title} />
                 )}
                 <Dialog.Title className="retro-memory-title">
-                  {selected.title} {selected.sticker}
+                  {selected.title}{" "}
+                  <span className="sticker-cutout" aria-hidden="true">{selected.sticker}</span>
                 </Dialog.Title>
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CalendarDays size={13} />
