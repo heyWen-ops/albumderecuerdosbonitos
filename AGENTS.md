@@ -35,3 +35,4 @@ use the editor.
 - Keep search and creation validation in the pure memories module with focused rule tests; route UI shares the same logic.
 - Keep month grouping, special filtering and recap calculations in the pure memories module; use date-string month keys to avoid timezone shifts and treat legacy missing special flags as false.
 - Use object URLs only for temporary upload previews and revoke them on replacement or unmount; durable memories must not reference expiring object URLs.
+- Keep Vision Board dreams in their own localStorage key with rules in src/lib/dreams.ts; the page owns dream state so Mi Recuento can count fulfilled dreams.

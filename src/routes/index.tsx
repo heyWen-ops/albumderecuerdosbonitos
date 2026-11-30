@@ -31,6 +31,8 @@ import {
   type Filter,
   type Memory,
 } from "@/lib/memories";
+import { DREAMS_KEY, isDreamList, saveDreams, countFulfilled, type Dream } from "@/lib/dreams";
+import { VisionBoard } from "@/components/VisionBoard";
 import beach from "@/assets/beach-memory.jpg";
 import flowers from "@/assets/flowers-memory.jpg";
 import friends from "@/assets/friends-memory.jpg";
@@ -157,6 +159,8 @@ function Index() {
   const [recapOpen, setRecapOpen] = useState(false);
   const [recapYear, setRecapYear] = useState(String(new Date().getFullYear()));
   const [specialError, setSpecialError] = useState("");
+  const [view, setView] = useState<"album" | "vision">("album");
+  const [dreams, setDreams] = useState<Dream[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -180,8 +184,26 @@ function Index() {
     } catch {
       setMessage("No se pudo abrir el almacenamiento de este dispositivo.");
     }
+    try {
+      const storedDreams = localStorage.getItem(DREAMS_KEY);
+      if (storedDreams) {
+        const data: unknown = JSON.parse(storedDreams);
+        if (isDreamList(data)) setDreams(data);
+      }
+    } catch {
+      /* el álbum sigue funcionando aunque el tablero no se pueda leer */
+    }
     setReady(true);
   }, []);
+  function commitDreams(next: Dream[]) {
+    try {
+      saveDreams(next);
+      setDreams(next);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   useEffect(() => {
     if (!file) {
       setPreview("");
@@ -300,6 +322,10 @@ function Index() {
           </div>
           <div className="header-actions">
             <div className="header-note"><Heart size={15} /> Hecho de momentos que importan</div>
+            <div className="view-switch" aria-label="Cambiar de vista">
+              <Button variant="ghost" size="sm" aria-pressed={view === "album"} onClick={() => setView("album")}>Álbum</Button>
+              <Button variant="ghost" size="sm" aria-pressed={view === "vision"} onClick={() => setView("vision")}>Vision Board ✨</Button>
+            </div>
             <Button variant="secondary" onClick={() => setRecapOpen(true)} disabled={!ready}>
               Mi Recuento ✨
             </Button>
@@ -307,6 +333,16 @@ function Index() {
         </div>
       </header>
       <main className="album-shell">
+        {view === "vision" ? <>
+        <section className="album-intro">
+          <div>
+            <h2>Mi Tablero de Sueños <span className="text-primary">♡</span></h2>
+            <p>Lo que imagino hoy, lo vivo mañana.</p>
+          </div>
+          <span className="memory-count"><Sparkles size={13} />{countFulfilled(dreams)} de {dreams.length} cumplidos</span>
+        </section>
+        <VisionBoard dreams={dreams} ready={ready} onCommit={commitDreams} />
+        </> : <>
         <section className="album-intro">
           <div>
             <h2>
@@ -526,6 +562,7 @@ function Index() {
             </form>
           </aside>
         </div>
+        </>}
         <footer className="album-footer">
           Hecho con <Heart size={12} className="text-primary" /> para las cosas que no se olvidan.
         </footer>
@@ -621,7 +658,7 @@ function Index() {
             <div className="retro-body recap-body">
               <Dialog.Description id="recap-description" className="recap-note">Un pedacito de mi vida, guardado con amor ♡</Dialog.Description>
               <dl className="recap-stats">
-                {[{ label: "Recuerdos", value: recap.total, icon: BookHeart }, { label: "Fotos", value: recap.photos, icon: Image }, { label: "Videos", value: recap.videos, icon: Film }, { label: "Especiales", value: recap.specials, icon: Star }].map((stat) => (
+                {[{ label: "Recuerdos", value: recap.total, icon: BookHeart }, { label: "Fotos", value: recap.photos, icon: Image }, { label: "Videos", value: recap.videos, icon: Film }, { label: "Especiales", value: recap.specials, icon: Star }, { label: "Sueños cumplidos", value: countFulfilled(dreams), icon: Sparkles }].map((stat) => (
                   <div key={stat.label}><stat.icon size={18} aria-hidden="true" /><dt>{stat.label}</dt><dd>{stat.value}</dd></div>
                 ))}
               </dl>
